@@ -119,41 +119,49 @@
       });
       msgInput.value = '';
     }
-  // Global Audio Context instance
+    // 1. Create global AudioContext handle
 let audioCtx = null;
 
-function playAlertSound() {
-    try {
-        if (!audioCtx) {
-            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        }
-        
-        if (audioCtx.state === 'suspended') {
-            audioCtx.resume();
-        }
+// Function to unlock audio on page interaction
+function unlockAudio() {
+    if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+    }
+}
 
+// Listen for first user click anywhere on screen to unlock audio
+document.addEventListener('click', unlockAudio);
+document.addEventListener('touchstart', unlockAudio);
+
+// Function to play emergency alert chime
+function playAlertSound() {
+    unlockAudio();
+    if (!audioCtx) return;
+
+    try {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
 
-        // 🚨 Two-tone siren effect (High-Low)
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(880, audioCtx.currentTime); // High pitch (A5)
-        osc.frequency.setValueAtTime(600, audioCtx.currentTime + 0.2); // Low pitch
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(440, audioCtx.currentTime + 0.5);
 
         gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.6);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
 
         osc.connect(gain);
         gain.connect(audioCtx.destination);
 
         osc.start();
-        osc.stop(audioCtx.currentTime + 0.6);
+        osc.stop(audioCtx.currentTime + 0.5);
     } catch (e) {
         console.log("Audio play error:", e);
     }
 }
 
-// Unlock audio on first page click
 document.addEventListener('click', () => {
     if (!audioCtx) {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -162,6 +170,7 @@ document.addEventListener('click', () => {
         audioCtx.resume();
     }
 }, { once: true });
+
 
     socket.on('broadcast_sos', (data) => {
       playAlertSound();
